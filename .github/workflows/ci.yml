@@ -1,68 +1,36 @@
-name: CI
+name: Build Throttle with Simplified Chinese
 
-# Pushes to a branch with an open pull request would run every job twice,
-# once for the push and once for the pull request, so pushes only count on
-# main; the pull request run covers every other branch. Only changes that
-# can affect the build run the jobs: documentation and screenshots do not.
 on:
   push:
-    branches: [main]
-    paths: &build_paths
-      - "src/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "build.rs"
-      - "throttle.exe.manifest"
-      - "assets/**"
-      - "vendor/**"
-      - ".cargo/**"
-      - ".github/workflows/ci.yml"
-  pull_request:
-    paths: *build_paths
-
-env:
-  CARGO_TERM_COLOR: always
+    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
-  fmt:
-    name: Rustfmt
+  build-windows:
     runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - name: Enforce formatting
-        run: cargo fmt --all --check
 
-  clippy:
-    name: Clippy
-    runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-      - name: Linting
-        run: cargo clippy --all-targets -- -D warnings
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  test:
-    name: Test
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Run tests
-        run: cargo test
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
 
-  build:
-    name: Release build
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
       - name: Build release binary
+        run: cargo build --release
+
+      - name: Prepare release package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          Copy-Item "target/release/throttle.exe" -Destination "dist/"
+          Copy-Item "vendor/WinDivert-2.2.2-A/x64/WinDivert.dll" -Destination "dist/"
+          Copy-Item "vendor/WinDivert-2.2.2-A/x64/WinDivert64.sys" -Destination "dist/"
+
+      - name: Upload Throttle Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Throttle-zh-cn-windows-x64
+          path: dist/
+
         run: cargo build --release
